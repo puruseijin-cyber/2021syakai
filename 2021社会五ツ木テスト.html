@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>2年社会：学力テスト全問対策</title>
+  <style>
+    :root {
+      --bg: #fffbf5;          /* 柔らかなベージュ */
+      --panel: #ffffff;
+      --text: #6d5d4b;        /* 落ち着いたブラウン */
+      --muted: #a69685;
+      --accent: #ffccbc;      /* パステルオレンジ */
+      --good: #c8e6c9;        /* パステルグリーン */
+      --bad: #ffcdd2;         /* パステルレッド */
+      --btn: #d7ccc8;         /* ウォームグレー */
+      --btnHover: #bcaaa4;
+      --shadow: 0 10px 25px rgba(109,93,75,0.1);
+      --radius: 20px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:16px;
+    }
+    .app{
+      width:min(900px, 100%);
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid #f0e0d0;
+      overflow:hidden;
+    }
+    header{
+      padding:20px;
+      background: #faf3e0;
+      border-bottom: 2px solid #f0e0d0;
+      text-align: center;
+    }
+    header h1 { margin:0; font-size:22px; color: #8d6e63; }
+    .sub{ font-size:13px; color: var(--muted); margin-top:5px; }
+    
+    main{padding:20px; display:grid; gap:12px;}
+    .stats{display:flex; gap:12px; justify-content: center;}
+    .stat{
+      background: #fff9f0;
+      border: 1px solid #eee;
+      border-radius: 12px;
+      padding:10px 20px;
+      text-align: center;
+      min-width: 120px;
+    }
+    .stat .label{font-size:12px; color:var(--muted)}
+    .stat .value{font-size:18px; font-weight:bold;}
+
+    .card{
+      background: #fff;
+      border: 2px solid #fdf5e6;
+      border-radius: var(--radius);
+      padding:25px;
+    }
+    .question{
+      font-size:19px;
+      line-height:1.6;
+      margin-bottom:20px;
+      font-weight:600;
+    }
+    .choices{
+      display:grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap:12px;
+    }
+    @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
+    
+    button.choice{
+      appearance:none;
+      border: 1.5px solid #e0d5c5;
+      background: #fff;
+      color:var(--text);
+      padding:16px;
+      border-radius: 14px;
+      text-align:left;
+      cursor:pointer;
+      transition: all 0.2s;
+      font-size:16px;
+    }
+    button.choice:hover:not(:disabled){ background: #fff3e0; border-color: var(--accent); }
+    button.choice:disabled{ opacity:0.8; cursor:default; }
+
+    .feedback{
+      margin-top:15px;
+      padding:15px;
+      border-radius:15px;
+      display:none;
+    }
+    .feedback.ok{ background: var(--good); border: 1px solid #a5d6a7; }
+    .feedback.ng{ background: var(--bad); border: 1px solid #ef9a9a; }
+    .feedback .big { font-weight: bold; margin-bottom: 4px; }
+    .feedback .small { font-size: 14px; line-height: 1.4; }
+
+    .actions { display:flex; justify-content:flex-end; margin-top:20px; }
+    .btn {
+      padding:12px 30px;
+      border-radius: 12px;
+      border:none;
+      background: #8d6e63;
+      color:white;
+      font-weight:bold;
+      cursor:pointer;
+      transition: opacity 0.2s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn:hover:not(:disabled) { opacity: 0.9; }
+
+    .result { display:none; text-align:center; padding:40px; }
+    .result h2 { color: #8d6e63; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>📑 2年社会：学力テスト実戦演習</h1>
+      <p class="sub">全問正解を目指して復習しましょう</p>
+    </header>
+
+    <main>
+      <div class="stats">
+        <div class="stat"><div class="label">残り問題数</div><div class="value" id="progressText">0</div></div>
+        <div class="stat"><div class="label">現在のスコア</div><div class="value" id="scoreText">0</div></div>
+      </div>
+
+      <section class="card" id="quizCard">
+        <p class="question" id="question">読み込み中...</p>
+        <div class="choices" id="choices"></div>
+        <div class="feedback" id="feedback">
+          <p class="big" id="fbBig"></p>
+          <p class="small" id="fbSmall"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="nextBtn" disabled>次の問題へ</button>
+        </div>
+      </section>
+
+      <section class="card result" id="resultCard">
+        <h2>🌸 テスト完了！ 🌸</h2>
+        <p id="resultMsg" style="font-size:18px; margin-bottom:30px;"></p>
+        <button class="btn" onclick="location.reload()">もう一度最初から</button>
+      </section>
+    </main>
+  </div>
+
+<script>
+/** * PDFの内容に基づいた全問題データ
+ */
+const ALL_DATA = [
+  // --- 世界の姿 ---
+  { q: "地図中に示されていない大陸はどれ？", a: "南極大陸", d: ["アフリカ大陸", "ユーラシア大陸", "オーストラリア大陸"], exp: "世界の六大陸のうち、地図に載っていないのは南極大陸です [cite: 9, 10]。" },
+  { q: "地図中のア～エのうち、実際の距離が最も長いのはどれ？", a: "ア", d: ["イ", "ウ", "エ"], exp: "経線間の距離は、赤道に近いほど長くなります [cite: 11, 12]。" },
+  { q: "年平均気温26.6℃、年降水量140mmの雨温図にあてはまる都市は？", a: "B", d: ["A", "C", "D"], exp: "非常に高温で乾燥した気候を示す都市を選びます [cite: 22, 29, 34]。" },
+  { q: "地図中のXの国（南米）について正しい文は？", a: "高地でリャマやアルパカが飼育されている", d: ["オセアニア州に属している", "国境線の大部分が緯線・経線である", "国土が二つの州にまたがっている"], exp: "南アメリカの高地ではリャマやアルパカの飼育が盛んです [cite: 43]。" },
+  { q: "地図中のYの国（西アジア・サウジアラビア付近）で広く信仰されている宗教は？", a: "イスラム教", d: ["キリスト教", "仏教", "ヒンドゥー教"], exp: "西アジア地域ではイスラム教が広く信仰されています [cite: 44]。" },
+
+  // --- 世界の諸地域 ---
+  { q: "同じ農地で年に2回同じ作物（米など）をつくることを何という？", a: "二期作", d: ["二毛作", "輪作", "促成栽培"], exp: "同じ作物を年2回作るのは「二期作」です。異なる作物の場合は二毛作です [cite: 46]。" },
+  { q: "石油輸出国機構の略称（アルファベット4字）は？", a: "OPEC", d: ["APEC", "ASEAN", "OECD"], exp: "石油輸出国機構はOPEC（オペック）です [cite: 47]。" },
+  { q: "地中海式農業の特色として正しいものは？", a: "夏にぶどうやオリーブ、冬に小麦を栽培する", d: ["乳牛を飼育し、乳製品を生産する", "森林を焼いて灰を肥料にする", "穀物を栽培し、家畜を飼育する"], exp: "夏の乾燥に強い果樹と、冬の雨を利用した小麦栽培が特徴です [cite: 52]。" },
+  { q: "南アフリカ共和国で行われていた人種隔離政策を何という？", a: "アパルトヘイト", d: ["白豪主義", "カースト", "プランテーション"], exp: "白人が有色人種を差別した政策です [cite: 55]。" },
+  { q: "アメリカで行われている、自然環境に合わせた農業を何という？", a: "適地適作", d: ["等高線耕作", "企業的農業", "大規模農業"], exp: "気候や土壌に最適な作物を選ぶ農業です [cite: 58]。" },
+  { q: "南アメリカの、ヨーロッパ人と先住民との混血の人々を何という？", a: "メスチソ", d: ["マオリ", "ヒスパニック", "アボリジニ"], exp: "混血の人々はメスチソ（メスチーソ）と呼ばれます [cite: 60]。" },
+
+  // --- 日本の諸地域 ---
+  { q: "日本とニューヨーク（西経75度）の時差は何時間？", a: "14時間", d: ["9時間", "12時間", "15時間"], exp: "東経135度と西経75度の差は210度。210÷15＝14時間です [cite: 85]。" },
+  { q: "沿岸国が資源を管理できる、海岸線から200海里以内の水域は？", a: "排他的経済水域", d: ["領海", "接続水域", "公海"], exp: "通称EEZと呼ばれます [cite: 86]。" },
+  { q: "面積378千km²、人口126,167千人の日本の人口密度は？（整数）", a: "334人/km²", d: ["300人/km²", "350人/km²", "380人/km²"], exp: "126167 ÷ 378 ≒ 333.7。四捨五入して334です [cite: 89, 92]。" },
+  { q: "地図中のX（茨城県）の県庁所在地はどこ？", a: "水戸市", d: ["仙台市", "神戸市", "松山市"], exp: "茨城県の県庁所在地は水戸市です [cite: 94, 97]。" },
+  { q: "「日本の屋根」飛騨・木曽・赤石の三つの山脈を何という？", a: "日本アルプス", d: ["奥羽山脈", "中国山地", "九州山地"], exp: "ヨーロッパの山脈名を用いて日本アルプスと呼ばれます [cite: 104]。" },
+  { q: "東北地方の太平洋岸を南下する、寒流の名称は？", a: "親潮（千島海流）", d: ["黒潮（日本海流）", "対馬海流", "リマン海流"], exp: "Zで示された海流は寒流の親潮です [cite: 106]。" },
+  { q: "東京都は、何人口が多いため、昼間人口の方が夜間人口より多い？", a: "通勤・通学者", d: ["観光客", "外国人居住者", "高齢者"], exp: "周辺の県から通勤・通学する人が多いためです [cite: 114, 115]。" },
+  { q: "愛知県で夜間に照明をあてて生長を遅らせる栽培がさかんな花は？", a: "きく", d: ["レタス", "なす", "ピーマン"], exp: "電照菊（きく）の栽培が非常に有名です [cite: 130]。" },
+
+  // --- 歴史 ---
+  { q: "紀元前3世紀に中国を初めて統一した始皇帝の王朝は？", a: "秦", d: ["漢", "隋", "唐"], exp: "始皇帝が建てたのは秦（しん）です [cite: 152, 155]。" },
+  { q: "縄文時代、地面に穴を掘って柱を立て、屋根をかけた住居は？", a: "たて穴住居", d: ["高床倉庫", "寝殿造", "書院造"], exp: "縄文時代の一般的な住居です [cite: 158]。" },
+  { q: "弥生時代の遺跡である吉野ヶ里遺跡がある県は？（ア：佐賀県）", a: "ア", d: ["イ", "ウ", "エ"], exp: "吉野ヶ里遺跡は佐賀県にあります [cite: 159]。" },
+  { q: "大陸から日本へ移り住み、技術や仏教を伝えた人々は？", a: "渡来人", d: ["町衆", "防人", "御家人"], exp: "須恵器や儒学なども伝えました [cite: 164]。" },
+  { q: "聖徳太子が定めた「才能のある人を役人に採用する制度」は？", a: "冠位十二階", d: ["十七条の憲法", "大宝律令", "墾田永年私財法"], exp: "家柄ではなく才能で選ぶ制度です [cite: 169]。" },
+  { q: "11世紀、自らの権力を「望月の欠けたることもなし」と詠んだのは？", a: "藤原道長", d: ["藤原頼通", "平清盛", "足利義満"], exp: "摂関政治の絶頂期を築いた人物です [cite: 189, 192]。" },
+  { q: "鎌倉幕府において、将軍が御家人の領地を保護したりすることを何という？", a: "御恩", d: ["奉公", "下地中分", "徳政"], exp: "将軍からの恩恵を「御恩」、御家人からの奉仕を「奉公」と言います [cite: 207]。" },
+  { q: "戦国大名が領国を支配するために定めた独自の法律を何という？", a: "分国法", d: ["御成敗式目", "武家諸法度", "公事方御定書"], exp: "領国内のルールを定めたものです [cite: 244]。" },
+  { q: "豊臣秀吉が行った、武士と農民の身分を区別する政策を何という？", a: "兵農分離", d: ["刀狩令", "太閤検地", "楽市楽座"], exp: "刀狩や検地を通じて進められました [cite: 265]。" },
+  { q: "江戸幕府が絵踏（踏絵）を行った目的は何？", a: "キリスト教徒を見つけ出すため", d: ["仏教を広めるため", "年貢を徴収するため", "鎖国を知らせるため"], exp: "信仰を調査し、禁教を徹底するためです 。" }
+];
+
+let idx = 0;
+let score = 0;
+let locked = false;
+let currentPool = [];
+
+// シャッフル関数
+function shuffle(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[array.length - 1]] = [array[array.length - 1], array[i]]; // 本質的なシャッフルロジック
+    const temp = array[i];
+    array[i] = array[j];
+    array[j] = temp;
+  }
+  return array;
+}
+
+function init() {
+  currentPool = shuffle([...ALL_DATA]);
+  idx = 0;
+  score = 0;
+  document.getElementById("quizCard").style.display = "block";
+  document.getElementById("resultCard").style.display = "none";
+  render();
+}
+
+function render(){
+  locked = false;
+  const fb = document.getElementById("feedback");
+  fb.style.display = "none";
+  fb.className = "feedback";
+  document.getElementById("nextBtn").disabled = true;
+  
+  const q = currentPool[idx];
+  document.getElementById("progressText").textContent = (currentPool.length - idx);
+  document.getElementById("scoreText").textContent = score;
+  document.getElementById("question").innerHTML = `<span style="color:#d4a373; font-size:14px;">Q.${idx+1}</span><br>${q.q}`;
+  
+  const choices = shuffle([q.a, ...q.d]);
+  const choicesEl = document.getElementById("choices");
+  choicesEl.innerHTML = "";
+  
+  choices.forEach(text => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = text;
+    btn.onclick = () => check(text, btn);
+    choicesEl.appendChild(btn);
+  });
+}
+
+function check(answer, selectedBtn){
+  if(locked) return;
+  locked = true;
+  const q = currentPool[idx];
+  const isOk = (answer === q.a);
+  if(isOk) score += 10;
+  
+  const fb = document.getElementById("feedback");
+  fb.style.display = "block";
+  fb.classList.add(isOk ? 'ok' : 'ng');
+  document.getElementById("fbBig").textContent = isOk ? "✅ 正解！" : "❌ 不正解...";
+  document.getElementById("fbSmall").textContent = q.exp;
+  
+  document.getElementById("scoreText").textContent = score;
+  document.getElementById("nextBtn").disabled = false;
+  
+  const btns = document.querySelectorAll(".choice");
+  btns.forEach(b => {
+    b.disabled = true;
+    if(b.textContent === q.a) {
+      b.style.backgroundColor = "#c8e6c9";
+      b.style.borderColor = "#81c784";
+    } else if(b === selectedBtn && !isOk) {
+      b.style.backgroundColor = "#ffcdd2";
+      b.style.borderColor = "#e57373";
+    }
+  });
+}
+
+document.getElementById("nextBtn").onclick = () => {
+  idx++;
+  if(idx < currentPool.length) {
+    render();
+  } else {
+    document.getElementById("quizCard").style.display = "none";
+    document.getElementById("resultCard").style.display = "block";
+    document.getElementById("resultMsg").innerHTML = `全問終了！<br>あなたのスコア: <span style="font-size:32px; color:#8d6e63;">${score}</span> / ${currentPool.length * 10}`;
+  }
+};
+
+init();
+</script>
+</body>
+</html>
